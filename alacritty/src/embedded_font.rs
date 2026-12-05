@@ -8,7 +8,7 @@
 
 /// The platform's default `font.normal.family`: the embedded font, when it was
 /// fetched at build time.
-#[cfg(not(any(target_os = "macos", windows)))]
+#[cfg(not(target_os = "macos"))]
 pub fn default_family() -> String {
     if cfg!(embed_fonts) {
         String::from("JetBrainsMono Nerd Font Mono")
@@ -19,14 +19,20 @@ pub fn default_family() -> String {
 
 /// Register the embedded font styles with the rasterizer.
 ///
-/// This is a no-op unless the font was fetched at build time; on macOS and
-/// Windows it is always a no-op for now.
+/// This is a no-op unless the font was fetched at build time; on macOS it is
+/// always a no-op for now.
 pub fn register(rasterizer: &mut Rasterizer) {
-    #[cfg(all(embed_fonts, not(any(target_os = "macos", windows))))]
+    #[cfg(all(embed_fonts, not(target_os = "macos")))]
     {
+        #[cfg(not(windows))]
         use std::rc::Rc;
+        #[cfg(windows)]
+        use std::sync::Arc;
 
+        #[cfg(not(windows))]
         use crossfont::ft::MemoryFontRegistration;
+        #[cfg(windows)]
+        use crossfont::directwrite::MemoryFontRegistration;
         use crossfont::{Slant, Weight};
 
         let styles = [
@@ -49,13 +55,18 @@ pub fn register(rasterizer: &mut Rasterizer) {
                 family: String::from("JetBrainsMono Nerd Font Mono"),
                 slant,
                 weight,
+                // The Unix rasterizer shares bytes through `Rc`, the
+                // DirectWrite one through `Arc` (its font cache thread).
+                #[cfg(not(windows))]
                 data: Rc::new(data.to_vec()),
+                #[cfg(windows)]
+                data: Arc::new(data.to_vec()),
             });
             debug!("Registered embedded font style {style} with key {font_key:?}");
         }
     }
 
-    #[cfg(any(not(embed_fonts), target_os = "macos", target_os = "windows"))]
+    #[cfg(any(not(embed_fonts), target_os = "macos"))]
     {
         let _ = rasterizer;
     }
@@ -63,5 +74,5 @@ pub fn register(rasterizer: &mut Rasterizer) {
 
 use crossfont::Rasterizer;
 
-#[cfg(all(embed_fonts, not(any(target_os = "macos", windows))))]
+#[cfg(all(embed_fonts, not(target_os = "macos")))]
 use log::debug;
