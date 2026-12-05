@@ -12,6 +12,9 @@
 pub fn default_family() -> String {
     if cfg!(embed_fonts) {
         String::from("JetBrainsMono Nerd Font Mono")
+    } else if cfg!(windows) {
+        // Fontless Windows builds keep upstream's default.
+        String::from("Consolas")
     } else {
         String::from("monospace")
     }
