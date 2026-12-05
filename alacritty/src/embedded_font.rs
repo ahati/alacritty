@@ -27,12 +27,16 @@ pub fn fallback_families() -> Vec<String> {
     }
 }
 
+/// The default text face embedded into the binary (plain JetBrains Mono;
+/// Nerd Font icons are served separately through the symbols overlay).
+pub const EMBEDDED_FAMILY: &str = "JetBrains Mono";
+
 /// The platform's default `font.normal.family`: the embedded font, when it was
 /// fetched at build time.
 #[cfg(not(target_os = "macos"))]
 pub fn default_family() -> String {
     if cfg!(embed_fonts) {
-        String::from("JetBrainsMono Nerd Font Mono")
+        String::from(EMBEDDED_FAMILY)
     } else if cfg!(windows) {
         // Fontless Windows builds keep upstream's default.
         String::from("Consolas")
@@ -76,7 +80,7 @@ pub fn register(rasterizer: &mut Rasterizer) {
             };
 
             let font_key = rasterizer.register_memory_font(MemoryFontRegistration {
-                family: String::from("JetBrainsMono Nerd Font Mono"),
+                family: String::from(EMBEDDED_FAMILY),
                 slant,
                 weight,
                 // The Unix rasterizer shares bytes through `Rc`, the
@@ -87,6 +91,29 @@ pub fn register(rasterizer: &mut Rasterizer) {
                 data: Arc::new(data.to_vec()),
             });
             debug!("Registered embedded font style {style} with key {font_key:?}");
+        }
+
+        // The Nerd Font symbols overlay: icon/symbol codepoints the text
+        // face does not carry, consulted before the system's fallback
+        // fonts. Regular weight only — icons carry no bold/italic variants.
+        #[cfg(all(embed_fonts, embed_symbols))]
+        {
+            #[cfg(not(windows))]
+            let symbols: Rc<Vec<u8>> =
+                Rc::new(include_bytes!(env!("EMBEDDED_SYMBOLS_FONT")).to_vec());
+            #[cfg(windows)]
+            let symbols: Arc<dyn AsRef<[u8]> + Send + Sync> = Arc::new(
+                include_bytes!(env!("EMBEDDED_SYMBOLS_FONT")) as &'static [u8],
+            );
+
+            let symbols_key = rasterizer.register_memory_font(MemoryFontRegistration {
+                family: String::from("Symbols Nerd Font Mono"),
+                slant: Slant::Normal,
+                weight: Weight::Normal,
+                data: symbols,
+            });
+            rasterizer.set_fallback_overlay(symbols_key);
+            debug!("Registered Nerd Font symbols overlay with key {symbols_key:?}");
         }
     }
 

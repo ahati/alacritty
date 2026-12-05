@@ -779,7 +779,7 @@ impl GlyphCache {
 
 #[cfg(test)]
 mod tests {
-    use crossfont::{Rasterize, Rasterizer};
+    use crossfont::{GlyphKey, Rasterize, Rasterizer};
     use harfrust::{Feature, Tag};
 
     use super::{Glyph, GlyphCache, LoadGlyph, RasterizedGlyph, ShapedGlyphInfo, ShapedGlyphSpec};
@@ -788,14 +788,16 @@ mod tests {
     struct TestLoader;
 
     impl LoadGlyph for TestLoader {
-        fn load_glyph(&mut self, _: &RasterizedGlyph) -> Glyph {
+        fn load_glyph(&mut self, rasterized: &RasterizedGlyph) -> Glyph {
+            // Carry the rasterized dimensions through: several tests assert
+            // on the loaded glyph's size.
             Glyph {
                 tex_id: 0,
                 multicolor: false,
-                top: 0,
-                left: 0,
-                width: 0,
-                height: 0,
+                top: rasterized.top as i16,
+                left: rasterized.left as i16,
+                width: rasterized.width as i16,
+                height: rasterized.height as i16,
                 uv_bot: 0.,
                 uv_left: 0.,
                 uv_width: 0.,
@@ -897,11 +899,11 @@ mod tests {
     fn embedded_font_shapes() {
         // Only meaningful when the font was fetched at build time on a
         // platform with in-memory registration.
-        if !cfg!(embed_fonts) || cfg!(any(target_os = "macos", target_os = "windows")) {
+        if !cfg!(embed_fonts) || cfg!(target_os = "macos") {
             return;
         }
 
-        assert_eq!(Font::default().normal().family, "JetBrainsMono Nerd Font Mono");
+        assert_eq!(Font::default().normal().family, "JetBrains Mono");
 
         let font = Font::default();
         let mut rasterizer = Rasterizer::new().unwrap();
@@ -915,6 +917,46 @@ mod tests {
         assert_eq!(shaped.len(), 2);
         assert_eq!(shaped[0].cluster, 0);
         assert_eq!(shaped[1].cluster, 1);
+    }
+
+    /// Nerd Font icon codepoints the text face does not carry resolve through
+    /// the registered symbols overlay and rasterize with ink.
+    #[test]
+    fn embedded_symbols_overlay_covers_icon_codepoints() {
+        // macOS has no in-memory registration yet.
+        if !cfg!(embed_fonts) || cfg!(target_os = "macos") || !cfg!(embed_symbols) {
+            return;
+        }
+
+        let font = Font::default();
+        let mut rasterizer = Rasterizer::new().unwrap();
+        crate::embedded_font::register(&mut rasterizer);
+        let mut glyph_cache = GlyphCache::new(rasterizer, &font).unwrap();
+        let font_key = glyph_cache.font_key;
+
+        let mut loader = TestLoader;
+        for character in ['\u{F418}', '\u{E0B0}', '\u{F024}'] {
+            let shaped = glyph_cache.shape_run(
+                &character.to_string(),
+                font_key,
+                &mut loader,
+            );
+
+            // The text face lacks the icon: shaping reports it as a plain
+            // character, and the glyph lookup consults the overlay.
+            assert_eq!(shaped.len(), 1, "icon run for U+{:04X}", character as u32);
+
+            let glyph = glyph_cache.get(
+                GlyphKey { font_key, character, size: font.size() },
+                &mut loader,
+                true,
+            );
+            eprintln!(
+                "DEBUG icon U+{:04X}: width={} height={} top={} left={}",
+                character as u32, glyph.width, glyph.height, glyph.top, glyph.left
+            );
+            assert!(glyph.width > 0, "U+{:04X} rasterized empty", character as u32);
+        }
     }
 
     // Regression test: shaping a run must not take box drawing characters away
