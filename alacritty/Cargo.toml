@@ -50,6 +50,9 @@ winit = { version = "0.30.9", default-features = false, features = ["rwh_06", "s
 gl_generator = "0.14.0"
 flate2 = { version = "1.0.30", default-features = false, features = ["rust_backend"] }
 zip = { version = "4.0.0", default-features = false, features = ["deflate-flate2"] }
+# Not host-gated: mingw cross-builds of the Windows target from other hosts
+# need the resource compiler too.
+embed-resource = "3.0.2"
 
 [dev-dependencies]
 clap_complete = "4.2.3"
@@ -84,9 +87,6 @@ windows-sys = { version = "0.59", features = [
     "Win32_System_Console",
     "Win32_Foundation",
 ]}
-
-[target.'cfg(windows)'.build-dependencies]
-embed-resource = "3.0.2"
 
 [features]
 default = ["wayland", "x11"]

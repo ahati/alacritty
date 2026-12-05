@@ -30,10 +30,26 @@ fn main() {
 
     embed_fonts();
 
-    #[cfg(windows)]
-    embed_resource::compile("./windows/alacritty.rc", embed_resource::NONE)
-        .manifest_required()
-        .unwrap();
+    // Embed the icon and manifest whenever the build targets Windows —
+    // including mingw cross-builds from Linux and macOS hosts, which a
+    // host-based `#[cfg(windows)]` would silently skip. `CARGO_CFG_*`
+    // reflects the target platform for build scripts, unlike `#[cfg]`.
+    // Plain cfg flags arrive as present-but-empty (`CARGO_CFG_WINDOWS=""`),
+    // so gate on presence rather than a value.
+    if env::var_os("CARGO_CFG_WINDOWS").is_some() {
+        // Cross-building needs a resource compiler for the target:
+        // `{arch}-w64-mingw32-windres` (mingw-w64) for the gnu targets,
+        // `llvm-rc` for msvc. Without one the exe would silently lose its
+        // icon and DPI manifest, so this fails loudly instead.
+        let arch = env::var("CARGO_CFG_TARGET_ARCH").unwrap_or_default();
+        let hint = format!(
+            "no resource compiler for the Windows target; install mingw-w64 \
+             (provides {arch}-w64-mingw32-windres) for gnu targets, or llvm-rc for msvc",
+        );
+        embed_resource::compile("./windows/alacritty.rc", embed_resource::NONE)
+            .manifest_required()
+            .expect(&hint);
+    }
 }
 
 fn commit_hash() -> Option<String> {
