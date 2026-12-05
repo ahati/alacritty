@@ -22,6 +22,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   unlink-after-read for temporary files and POSIX shared memory objects (on Windows
   the object is a named file mapping that lives with the client's handle, so the
   terminal only closes its own)
+- `tty::foreground_process_path` to query the working directory of a PTY's controlling process
 
 ### Changed
 
