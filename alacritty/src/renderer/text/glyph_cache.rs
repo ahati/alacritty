@@ -257,9 +257,44 @@ impl GlyphCache {
             Err(err) => {
                 error!("{err}");
 
-                let fallback_desc =
-                    Self::make_desc(Font::default().normal(), Slant::Normal, Weight::Normal);
-                rasterizer.load_font(&fallback_desc, size)
+                // The configured family is unavailable: walk the default
+                // chain — the embedded default first, then the platform's
+                // classic terminal fonts, ending at the system default. A
+                // family explicitly configured through `alacritty.toml` is
+                // authoritative and is probed only once; the chain belongs
+                // to the default resolution.
+                let mut families = vec![Font::default().normal().family.clone()];
+                families.extend(crate::embedded_font::fallback_families());
+
+                // The system default: the user's console font choice, where
+                // the system exposes one (Windows registry/DirectWrite).
+                #[cfg(windows)]
+                if let Some(family) = rasterizer.system_default_family() {
+                    families.push(family);
+                }
+
+                let mut seen = std::collections::HashSet::new();
+                let mut last_err = err;
+                for family in families {
+                    if !seen.insert(family.clone()) {
+                        continue;
+                    }
+                    let desc = FontDesc::new(
+                        family.clone(),
+                        Style::Description { slant: Slant::Normal, weight: Weight::Normal },
+                    );
+                    match rasterizer.load_font(&desc, size) {
+                        Ok(font) => {
+                            info!("font fallback resolved to {family}");
+                            return Ok(font);
+                        },
+                        Err(fallback_err) => {
+                            error!("{fallback_err}");
+                            last_err = fallback_err;
+                        },
+                    }
+                }
+                Err(last_err)
             },
         }
     }

@@ -564,7 +564,7 @@ checksum = "d0a5c400df2834b80a4c3327b3aad3a4c4cd4de0629063962b03235697506a28"
 [[package]]
 name = "crossfont"
 version = "0.8.2"
-source = "git+https://github.com/ahati/crossfont?branch=ligatures#b8717e36d045f56688490369659d33df21eb860c"
+source = "git+https://github.com/ahati/crossfont?branch=ligatures#d68345b0e4e43d1acab688841877963985f15318"
 dependencies = [
  "core-foundation 0.10.1",
  "core-foundation-sys",

@@ -6,6 +6,27 @@
 //! the disk and without registering with the OS font stack. Glyphs missing
 //! from the embedded font fall back to system fonts.
 
+/// Families probed, in order, after [`default_family`] is unavailable.
+///
+/// The list ends at each platform's classic default terminal font, which is
+/// the system default in practice: Consolas ships with Windows, Menlo with
+/// macOS, and `monospace` is the fontconfig generic alias on Linux. Cascadia
+/// Code and Consolas are Windows fonts and are never probed elsewhere.
+pub fn fallback_families() -> Vec<String> {
+    #[cfg(windows)]
+    {
+        vec![String::from("Cascadia Code"), String::from("Consolas")]
+    }
+    #[cfg(target_os = "macos")]
+    {
+        vec![String::from("Menlo")]
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        vec![String::from("monospace")]
+    }
+}
+
 /// The platform's default `font.normal.family`: the embedded font, when it was
 /// fetched at build time.
 #[cfg(not(target_os = "macos"))]
