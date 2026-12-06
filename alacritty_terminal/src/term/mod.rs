@@ -1006,6 +1006,18 @@ impl<T> Term<T> {
             self.selection = selection.rotate(self, &range, -delta);
         }
 
+        // Placements are anchored to absolute cells, exactly like selections,
+        // so the grid movement that `-delta` compensates for has to move them
+        // too. `grow_lines` pulls history into the viewport (content moves
+        // down by `from_history`), and `shrink_lines` scrolls content up when
+        // the cursor would fall below the new bottom; without this rotation an
+        // image drifts out of place on a height resize, and a drifted anchor
+        // can even leave the buffer, getting the image pruned while the text
+        // it was drawn over is still on screen.
+        let max_lines = cmp::max(num_lines, old_lines) as i32;
+        let range = Line(0)..Line(max_lines);
+        self.graphics.scroll(&range, -delta);
+
         // Drop graphics that have scrolled out of the buffer entirely.
         self.prune_graphics();
 
