@@ -6,6 +6,12 @@ use std::process::Command;
 use gl_generator::{Api, Fallbacks, GlobalGenerator, Profile, Registry};
 
 fn main() {
+    // Rerun when RELEASE_TAG changes: the script emits other rerun-if
+    // directives (the embedded-font cache below), which switches Cargo to
+    // exclusive re-run tracking — without this declaration a warm target dir
+    // silently keeps the stale version string.
+    println!("cargo:rerun-if-env-changed=RELEASE_TAG");
+
     // A tagged release names itself after the tag that triggered the release
     // workflow; plain builds fall back to the package version.
     let mut version =
